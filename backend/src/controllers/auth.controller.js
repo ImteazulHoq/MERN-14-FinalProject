@@ -1,4 +1,5 @@
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const cacheClient = require("../services/cache.services");
 const UserModel = require("../models/user.model");
 
@@ -45,7 +46,13 @@ const loginController = async (req, res) => {
 
 const logoutController = async (req, res) => {
   try {
-    await cacheClient.set(req.cookies.token, "blacklisted", "EX", 3600);
+    const sessionHash = crypto.createHash("sha256").update(req.cookies.token).digest("hex");
+    const results = await cacheClient.multi()
+      .set(req.cookies.token, "blacklisted", "EX", 3600)
+      .set(`socket:revoked:${sessionHash}`, "blacklisted", "EX", 3600)
+      .exec();
+    if (!results || results.some(([error]) => error)) throw new Error("Could not revoke session");
+    await cacheClient.publish("socket:logout", sessionHash);
     res.clearCookie("token", { httpOnly: cookieOptions.httpOnly, secure: cookieOptions.secure, sameSite: cookieOptions.sameSite });
     return res.json({ message: "Logged out" });
   } catch (error) {

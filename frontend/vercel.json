@@ -1,9 +1,6 @@
 {
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://mern-14-finalproject-backend.vercel.app/api/:path*" },
-    { "source": "/socket.io", "destination": "https://mern-14-finalproject-backend.vercel.app/socket.io/" },
-    { "source": "/socket.io/", "destination": "https://mern-14-finalproject-backend.vercel.app/socket.io/" },
-    { "source": "/socket.io/:path*", "destination": "https://mern-14-finalproject-backend.vercel.app/socket.io/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
