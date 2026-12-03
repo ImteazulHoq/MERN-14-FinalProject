@@ -13,7 +13,7 @@ const MessagesPage = () => {
   console.log("your socket id", socket_id);
   const { user } = useSelector((state) => state.auth);
   const { id, name } = useParams();
-  const socket = useMemo(() => io(serverURL || undefined, { withCredentials: true }), [id]);
+  const socket = useMemo(() => io(serverURL || undefined, { withCredentials: true, transports: ["websocket"] }), [id]);
 
   const chatUsers = {
     roomId: [user._id, id].sort().join("_"),
