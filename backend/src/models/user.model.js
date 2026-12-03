@@ -55,6 +55,12 @@ const userSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    toJSON: {
+      transform(_doc, result) {
+        delete result.password;
+        return result;
+      },
+    },
   }
 );
 

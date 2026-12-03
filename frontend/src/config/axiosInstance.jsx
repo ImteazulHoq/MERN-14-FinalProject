@@ -1,8 +1,8 @@
 import axios from "axios";
 
+export const serverURL = (import.meta.env.VITE_SERVER_URL || "").replace(/\/$/, "");
 export const axiosIntance = axios.create({
-  baseURL: "http://localhost:3000/api",
+  baseURL: `${serverURL}/api`,
   withCredentials: true,
+  timeout: 15000,
 });
-
-

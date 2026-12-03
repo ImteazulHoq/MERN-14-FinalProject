@@ -3,6 +3,7 @@ import { useParams } from "react-router";
 import { Plus } from "lucide-react";
 import { io } from "socket.io-client";
 import { useSelector } from "react-redux";
+import { serverURL } from "../config/axiosInstance";
 
 const MessagesPage = () => {
   const [allMessages, setAllMessages] = useState([]);
@@ -12,7 +13,7 @@ const MessagesPage = () => {
   console.log("your socket id", socket_id);
   const { user } = useSelector((state) => state.auth);
   const { id, name } = useParams();
-  const socket = useMemo(() => io("http://localhost:3000"), [id]);
+  const socket = useMemo(() => io(serverURL || undefined, { withCredentials: true }), [id]);
 
   const chatUsers = {
     roomId: [user._id, id].sort().join("_"),
@@ -105,6 +106,8 @@ const MessagesPage = () => {
           type="text"
           value={messages}
           onChange={(e) => setMessages(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) handleSendMsgs(); }}
+          aria-label="Message"
           placeholder="Type..."
           className="border rounded-full px-6 py-2 w-[75%]"
         />

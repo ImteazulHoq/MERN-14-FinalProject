@@ -1,25 +1,10 @@
-import React, { Children, useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { Navigate, Outlet, useNavigate } from "react-router";
+import { useSelector } from "react-redux";
+import { Navigate, Outlet } from "react-router";
 
-const ProtectedRoute = ({ children }) => {
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const { user, isLoggedin } = useSelector((state) => state.auth);
-
-  // useEffect(() => {
-  //   if (user) {
-  //     navigate("/home");
-  //   } else {
-  //     navigate("/");
-  //   }
-  // }, [user, dispatch]);
-
-  if (!isLoggedin || !user) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <Outlet />;
+const ProtectedRoute = () => {
+  const { user, isLoggedin, isLoading } = useSelector((state) => state.auth);
+  if (isLoading) return <div role="status" className="p-6 text-white">Loading your session...</div>;
+  return isLoggedin && user ? <Outlet /> : <Navigate to="/" replace />;
 };
 
 export default ProtectedRoute;
