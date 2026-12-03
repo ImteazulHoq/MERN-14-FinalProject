@@ -1,4 +1,8 @@
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
+if (process.env.NODE_ENV !== "production") {
+  require("dotenv").config({ path: path.join(__dirname, "..", ".env.development.local") });
+}
 const app = require("./src/app");
 const http = require("http");
 const { Server } = require("socket.io");
