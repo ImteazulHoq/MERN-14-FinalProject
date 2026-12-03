@@ -16,7 +16,7 @@ const App = () => {
     return () => { active = false; };
   }, [dispatch]);
 
-  return <div className="min-h-screen w-full bg-black"><AppRouter /></div>;
+  return <AppRouter />;
 };
 
 export default App;

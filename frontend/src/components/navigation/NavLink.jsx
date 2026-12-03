@@ -1,84 +1,16 @@
-import React, { useEffect, useState } from "react";
-import {
-  Home,
-  Search,
-  Compass,
-  SquareStack,
-  Send,
-  Heart,
-  Plus,
-  User,
-  Menu,
-  LayoutGrid,
-} from "lucide-react";
-import {
-  NavLink as RouterNavLink,
-  useLocation,
-  useNavigate,
-} from "react-router";
-import { useDispatch } from "react-redux";
+import { Compass, Home, LogOut, MessageCircle } from "lucide-react";
+import { NavLink as RouterNavLink } from "react-router";
+import { useDispatch, useSelector } from "react-redux";
 import { logoutUserApi } from "../../features/actions/AuthActions";
 
 const navLinks = [
-  { label: "Home", icon: Home, to: "/home" },
-  { label: "Search", icon: Search, to: "/search" },
-  { label: "explore", icon: Compass, to: "/home/explore" },
-  { label: "Reels", icon: SquareStack, to: "/reels" },
-  { label: "messages", icon: Send, to: "/home/messages" },
-  { label: "Notifications", icon: Heart, to: "/notifications" },
-  { label: "Create", icon: Plus, to: "/create" },
-  { label: "Profile", icon: User, to: "/profile" },
-  { label: "More", icon: Menu, to: "/more" },
+  { label: "Home", icon: Home, to: "/home", end: true },
+  { label: "Explore", icon: Compass, to: "/home/explore" },
+  { label: "Messages", icon: MessageCircle, to: "/home/messages" },
 ];
-
 const NavLink = () => {
-  const navigate = useNavigate();
   const dispatch = useDispatch();
-  let location = useLocation();
-
-  let logoutUSer = async () => {
-    try {
-      dispatch(logoutUserApi());
-      alert("User logged out");
-      navigate("/");
-    } catch (error) {
-      console.log("Error while logout user api");
-    }
-  };
-
-  return (
-    <div className="bg-black w-56 flex flex-col gap-2">
-      {navLinks.map(({ label, icon: Icon, to }, idx) => (
-        <RouterNavLink
-          key={label}
-          to={to}
-          className={({ isActive }) =>
-            `group flex items-center gap-4 px-4 py-2 rounded-lg transition-all ${
-              to === location.pathname
-                ? "bg-zinc-800 font-bold text-white"
-                : "text-zinc-200 font-medium hover:bg-zinc-800 hover:text-white"
-            }`
-          }
-        >
-          <Icon
-            size={22}
-            strokeWidth={2}
-            className={`transition-colors ${
-              idx === 0 ? "text-white" : "text-zinc-400 group-hover:text-white"
-            }`}
-          />
-          <span>{label}</span>
-          {label === "Notifications" && (
-            <span className="ml-1 h-2 w-2 rounded-full bg-pink-500 inline-block" />
-          )}
-        </RouterNavLink>
-      ))}
-
-      <button onClick={logoutUSer} className={"text-white cursor-pointer"}>
-        Logout
-      </button>
-    </div>
-  );
+  const user = useSelector((state) => state.auth.user);
+  return <nav className="nav" aria-label="Main navigation"><div className="nav-label">YOUR SPACE</div><div className="nav-links">{navLinks.map(({ label, icon: Icon, to, end }) => <RouterNavLink key={label} to={to} end={end} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}><Icon size={21} strokeWidth={1.8} /><span>{label}</span></RouterNavLink>)}</div><div className="nav-bottom"><div className="nav-user"><span className="avatar avatar-small">{(user?.fullName || user?.username || "U").charAt(0).toUpperCase()}</span><div><strong>{user?.fullName || user?.username}</strong><span>@{user?.username}</span></div></div><button className="logout-button" onClick={() => dispatch(logoutUserApi())}><LogOut size={19} /><span>Log out</span></button></div></nav>;
 };
-
 export default NavLink;
