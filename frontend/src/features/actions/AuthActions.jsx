@@ -1,35 +1,25 @@
 import { axiosIntance } from "../../config/axiosInstance";
-import { addUser, removeUser } from "../reducers/authSlice";
+import { addUser, removeUser, setError } from "../reducers/authSlice";
+
+const errorMessage = (error) => error.response?.data?.message || "The server is unavailable. Please try again later.";
 
 export const userRegisterApi = (data) => async (dispatch) => {
+  dispatch(setError(null));
   try {
-    let response = await axiosIntance.post("/auth/register", data);
-    if (response) {
-      dispatch(addUser(response.data.user));
-    }
-  } catch (error) {
-    console.log("error in registration", error);
-  }
+    const response = await axiosIntance.post("/auth/register", data);
+    dispatch(addUser(response.data.user));
+  } catch (error) { dispatch(setError(errorMessage(error))); }
 };
-
 export const loginUserApi = (data) => async (dispatch) => {
+  dispatch(setError(null));
   try {
-    let response = await axiosIntance.post("/auth/login", data);
-    if (response) {
-      dispatch(addUser(response.data.user));
-    }
-  } catch (error) {
-    console.log("error in login", error);
-  }
+    const response = await axiosIntance.post("/auth/login", data);
+    dispatch(addUser(response.data.user));
+  } catch (error) { dispatch(setError(errorMessage(error))); }
 };
-
 export const logoutUserApi = () => async (dispatch) => {
   try {
-    let response = await axiosIntance.post("/auth/logout");
-    if (response) {
-      dispatch(removeUser());
-    }
-  } catch (error) {
-    console.log("error in login", error);
-  }
+    await axiosIntance.post("/auth/logout");
+    dispatch(removeUser());
+  } catch (error) { dispatch(setError(errorMessage(error))); }
 };

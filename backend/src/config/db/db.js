@@ -1,14 +1,9 @@
 const mongoose = require("mongoose");
 
 const connectDB = async () => {
-  try {
-    let res = await mongoose.connect("mongodb://0.0.0.0/sasta-insta");
-    if (res) {
-      console.log("MongoDB connected");
-    }
-  } catch (error) {
-    console.log("error in co0nnecting DB", error);
-  }
+  if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is required");
+  await mongoose.connect(process.env.MONGODB_URI);
+  console.log("MongoDB connected");
 };
 
 module.exports = connectDB;

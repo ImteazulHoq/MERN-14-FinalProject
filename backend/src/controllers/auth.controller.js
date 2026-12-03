@@ -1,170 +1,63 @@
-const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const cacheClient = require("../services/cache.services");
-const { emailTemplate } = require("../utils/emailTemplate");
-const { sendMail } = require("../services/mail.services");
 const UserModel = require("../models/user.model");
+
+const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  maxAge: 60 * 60 * 1000,
+};
 
 const registerController = async (req, res) => {
   try {
-    let { fullName, username, email, password, mobile } = req.body;
-
-    if (!fullName || !username || !email || !password) {
-      return res.status(422).json({
-        message: "All fields are required",
-      });
+    const { fullName, username, mobile, password } = req.body;
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    if (![fullName, username, mobile, password].every(value => typeof value === "string" && value.trim()) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || !/^\d{10}$/.test(mobile)) {
+      return res.status(422).json({ message: "Enter a valid email, 10-digit mobile number and password of at least 8 characters." });
     }
-
-    let existingUser = await UserModel.findOne({
-      $or: [{ email }, { mobile }, { username }],
-      email,
-    });
-
-    if (existingUser) {
-      return res.status(409).json({
-        message: "User already exists",
-      });
-    }
-
-    let newUser = await UserModel.create({
-      fullName,
-      username,
-      email,
-      mobile,
-      password,
-    });
-
-    if (!newUser)
-      return res.status(400).json({
-        message: "Error in registering user",
-      });
-
-    let token = newUser.JWTTokenGeneration();
-
-    res.cookie("token", token);
-
-    return res.status(201).json({
-      message: "User registered successfully",
-      user: newUser,
-    });
+    const existing = await UserModel.findOne({ $or: [{ email }, { mobile }, { username }] });
+    if (existing) return res.status(409).json({ message: "Email, mobile number or username is already in use." });
+    const user = await UserModel.create({ fullName: fullName.trim(), username: username.trim(), email, mobile, password });
+    res.cookie("token", user.JWTTokenGeneration(), cookieOptions);
+    return res.status(201).json({ message: "User registered successfully", user });
   } catch (error) {
-    console.log("error in reg->", error);
-    return res.status(500).json({
-      message: "Internal server error",
-      error: error,
-    });
+    if (error.code === 11000) return res.status(409).json({ message: "Email, mobile number or username is already in use." });
+    console.error("Registration error:", error.message);
+    return res.status(500).json({ message: "Unable to register right now." });
   }
 };
 
 const loginController = async (req, res) => {
   try {
-    let { email, mobile, username, password } = req.body;
-
-    let user = await UserModel.findOne({
-      email,
-    });
-
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-      });
-    }
-
-    let decryptPass = await bcrypt.compare(password, user.password);
-
-    if (!decryptPass) {
-      return res.status(401).json({
-        message: "Invalid Credentials",
-      });
-    }
-
-    let token = user.JWTTokenGeneration();
-
-    res.cookie("token", token);
-
-    return res.status(200).json({
-      message: "User loggedIn",
-      user: user,
-    });
+    const { email, password } = req.body;
+    if (typeof email !== "string" || typeof password !== "string") return res.status(400).json({ message: "Enter your email and password." });
+    const identifier = email.trim();
+    const user = await UserModel.findOne({ $or: [{ email: identifier.toLowerCase() }, { username: identifier }, { mobile: identifier }] });
+    if (!user || !(await bcrypt.compare(password, user.password))) return res.status(401).json({ message: "Invalid login details." });
+    res.cookie("token", user.JWTTokenGeneration(), cookieOptions);
+    return res.json({ message: "User logged in", user });
   } catch (error) {
-    console.log("error in login", error);
-    return res.status(500).json({
-      message: "Internal server error",
-      error: error,
-    });
+    console.error("Login error:", error.message);
+    return res.status(500).json({ message: "Unable to log in right now." });
   }
 };
 
 const logoutController = async (req, res) => {
   try {
-    let token = req.cookies?.token; // Fix: use req.cookies, not res.cookies
-
-    if (!token) {
-      return res.status(404).json({
-        message: "Token not found, Unauthorize user",
-      });
-    }
-
-    await cacheClient.set(token, "blacklisted");
-
-    res.clearCookie("token");
-
-    return res.status(200).json({
-      message: "user logged out",
-    });
+    const sessionHash = crypto.createHash("sha256").update(req.cookies.token).digest("hex");
+    const results = await cacheClient.multi()
+      .set(req.cookies.token, "blacklisted", "EX", 3600)
+      .set(`socket:revoked:${sessionHash}`, "blacklisted", "EX", 3600)
+      .exec();
+    if (!results || results.some(([error]) => error)) throw new Error("Could not revoke session");
+    await cacheClient.publish("socket:logout", sessionHash);
+    res.clearCookie("token", { httpOnly: cookieOptions.httpOnly, secure: cookieOptions.secure, sameSite: cookieOptions.sameSite });
+    return res.json({ message: "Logged out" });
   } catch (error) {
-    console.log("error in logout->", error);
-    return res.status(500).json({
-      message: "Internal server error",
-      error: error,
-    });
+    console.error("Logout error:", error.message);
+    return res.status(503).json({ message: "Unable to log out right now." });
   }
 };
-
-const forgotPasswordController = async (req, res) => {
-  try {
-    let { email, mobile } = req.body;
-
-    let user = await userModel.findOne({
-      $or: [{ email }, { mobile }],
-    });
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-      });
-    }
-
-    let rawToken = jwt.sign({ id: user._id }, process.env.JWT_RAW_SECRET, {
-      expiresIn: "30m",
-    });
-
-    let resetLink = `http://localhost:3000/api/auth/reset-password/${rawToken}`;
-
-    let resetTemplate = emailTemplate({ username: user.username, resetLink });
-
-    let res = await sendMail(
-      "devendradhote179@gmail.com",
-      "Reset password",
-      resetTemplate
-    );
-
-    return res.send("ok");
-  } catch (error) {
-    console.log("error in fp->", error);
-
-    return res.status(500).json({
-      message: "Internal server error",
-      error: error,
-    });
-  }
-};
-
-
-module.exports = {
-  registerController,
-  loginController,
-  logoutController,
-  forgotPasswordController,
-};
+module.exports = { registerController, loginController, logoutController };

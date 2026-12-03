@@ -1,105 +1,30 @@
 const express = require("express");
-const {
-  registerController,
-  loginController,
-  logoutController,
-  forgotPasswordController,
-} = require("../controllers/auth.controller");
+const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
+const { registerController, loginController, logoutController } = require("../controllers/auth.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
-const UserModel = require("../models/user.model");
-const passport = require("passport");
 
 const router = express.Router();
-
-router.get("/me", authMiddleware, (req, res) => {
-  return res.status(200).json({
-    message: "Cuurent loggedin user",
-    user: req.user,
+router.get("/me", authMiddleware, (req, res) => res.json({ user: req.user }));
+router.post("/socket-token", authMiddleware, (req, res) => {
+  const session = jwt.decode(req.cookies.token);
+  const remaining = session.exp - Math.floor(Date.now() / 1000);
+  if (remaining <= 0) return res.status(401).json({ message: "Session expired." });
+  const sessionHash = crypto.createHash("sha256").update(req.cookies.token).digest("hex");
+  const secret = crypto.createHmac("sha256", process.env.JWT_SECRET).update("socket-token").digest();
+  const token = jwt.sign({ id: String(req.user._id), sessionHash }, secret, {
+    expiresIn: Math.min(300, remaining), audience: "socket", issuer: "mern-backend",
   });
+  res.set("Cache-Control", "no-store").json({ token });
 });
-
-router.get("/reset-password/:token", (req, res) => {
-  let token = req.params.token;
-
-  if (!token)
-    return res.status(403).json({
-      message: "Token not found, BAD request",
-    });
-
-  let decode = jwt.verify(token, process.env.JWT_RAW_SECRET);
-
-  res.render("index.ejs", { user_id: decode.id });
-});
-
-router.post("/update-password/:id", async (req, res) => {
-  try {
-    let id = req.params.id;
-    let password = req.body.password;
-    console.log(password);
-
-    if (!id)
-      return res.status(404).json({
-        message: "Bad request",
-      });
-
-    let updateUser = await UserModel.findByIdAndUpdate(
-      { _id: id },
-      {
-        password,
-      }
-    );
-
-    return res.status(200).json({
-      message: "Password updated",
-      user: updateUser,
-    });
-  } catch (error) {
-    console.log("error in update pass - >", error);
-    return res.status(500).json({
-      message: "internal server error",
-      error: error,
-    });
-  }
-});
-
-router.get(
-  "/google",
-  passport.authenticate("google", { scope: ["profile", "email"] })
-);
-
-router.get(
-  "/google/callback",
-  passport.authenticate("google", {
-    failureRedirect: "/api/auth/google/failed",
-  }),
-  async (req, res) => {
-    try {
-      console.log("success", req.user.displayName);
-      res.redirect("/api/auth/profile");
-    } catch (error) {
-      console.log("error in callback", error);
-    }
-  }
-);
-
-router.get("/google/failed", (req, res) => {
-  return res.status(400).json({
-    message: "Authentication failed",
-  });
-});
-
-router.get("/profile", (req, res) => {
-  if (!req.user) return res.status(401).send("Not authenticated");
-  return res.status(200).json({
-    message: "Authentication successful",
-    user: req.user,
-  });
-});
-
 router.post("/register", registerController);
-router.post("/forgot-password", forgotPasswordController);
 router.post("/login", loginController);
 router.post("/logout", authMiddleware, logoutController);
+
+// The previous reset endpoint allowed anyone to change any user's password.
+// Keep it unavailable until a verified, single-use reset flow is configured.
+router.all(["/forgot-password", "/reset-password/:token", "/update-password/:id"], (req, res) => {
+  res.status(503).json({ message: "Password reset is temporarily unavailable." });
+});
 
 module.exports = router;
